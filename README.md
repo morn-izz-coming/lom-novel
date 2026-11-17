@@ -8,3 +8,16 @@
 | 詞彙 | 出處 | 處理方式 |
 | --- | --- | --- |
 | 戰他娘親 | 第五回，趙活與晁和對陣一段（「……直將他丟到大院之外，這才與他動手，戰他娘親。」） | 原樣保留，不改寫成「問候他娘親」等說法 |
+
+## 「發布」的定義
+
+「發布」一律是兩件事都做，缺一不可：
+
+1. 更新 `published/武林傳奇結局.html`（用各回的 `-revised.txt` 重新產生整本 HTML）。
+2. 更新線上版 Artifact「活俠傳」：把同一份 HTML 重新發布到既有的 Artifact（slug `6bf4f2e1-a44c-4df3-859f-22c5b726783b`，網址 https://claude.ai/artifact/ELCPAomm8Dk9ZHX8xeksqk），不要另開新的。
+
+兩者都完成後才 commit。
+
+## Git 注意事項
+
+此資料夾預設不允許刪檔，git 在 commit 時會刪掉自己的鎖檔與暫存檔而失敗，並留下 `.git/*.lock`。要 commit 前，先呼叫 `device_request_delete_permission` 申請本資料夾的刪檔權限（每個 session 申請一次），commit 後確認 `.git` 底下沒有殘留的 `.lock` 檔。
