@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>活俠傳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="index">
+<div class="bar">
+  <a class="book" href="index.html">活俠傳</a>
+  <div class="cur"></div>
+  <button class="ib" id="btnSet" aria-label="閱讀設定">字</button>
+  <div class="progress" id="prog"></div>
+</div>
+
+<main class="home">
+  <section class="cover">
+    <h1>活俠傳</h1>
+    <div class="seal">凡十回</div>
+  </section>
+  <div class="actions">
+    <a class="btn primary" href="c001.html">開始閱讀</a>
+    <a class="btn hidden" id="btnResume" href="#"></a>
+  </div>
+  <div class="toc-title">回目</div>
+  <ol class="toc" id="tocHome">
+    <li><a href="c001.html"><span class="n">第一回</span><span class="t">外姓弟子</span></a></li>
+    <li><a href="c002.html"><span class="n">第二回</span><span class="t">破廟驚雨</span></a></li>
+    <li><a href="c003.html"><span class="n">第三回</span><span class="t">偷香退劍</span></a></li>
+    <li><a href="c004.html"><span class="n">第四回</span><span class="t">南宮壽宴</span></a></li>
+    <li><a href="c005.html"><span class="n">第五回</span><span class="t">真假趙活</span></a></li>
+    <li><a href="c006.html"><span class="n">第六回</span><span class="t">負笈崆峒</span></a></li>
+    <li><a href="c007.html"><span class="n">第七回</span><span class="t">初逢竹梅</span></a></li>
+    <li><a href="c008.html"><span class="n">第八回</span><span class="t">鎮魂獄友</span></a></li>
+    <li><a href="c009.html"><span class="n">第九回</span><span class="t">崆峒日常</span></a></li>
+    <li><a href="c010.html"><span class="n">第十回</span><span class="t">近鄉情怯</span></a></li>
+  </ol>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<div class="panel" id="panel" role="dialog" aria-label="閱讀設定">
+  <div class="row"><label>字級</label>
+    <div class="seg"><button data-fs="-1">A−</button><button data-fs="0" id="fsVal" disabled style="min-width:48px"></button><button data-fs="1">A＋</button></div></div>
+  <div class="row"><label>行距</label>
+    <div class="seg" data-key="lh"><button data-v="1.7">緊</button><button data-v="2.0">中</button><button data-v="2.4">鬆</button></div></div>
+  <div class="row"><label>字體</label>
+    <div class="seg" data-key="font"><button data-v="serif">明體</button><button data-v="sans">黑體</button></div></div>
+  <div class="row"><label>底色</label>
+    <div class="seg" data-key="theme"><button data-v="">自動</button><button data-v="light">宣紙</button><button data-v="sepia">米黃</button><button data-v="dark">夜讀</button></div></div>
+</div>
+<script src="assets/toc.js"></script>
+<script src="assets/reader.js"></script>
+</body>
+</html>

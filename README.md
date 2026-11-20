@@ -31,12 +31,18 @@
 
 ## 「發布」的定義
 
+網站結構是「一回一個網頁，由 index 頁索引各篇章」，放在 `published/` 目錄：
+
+- `published/index.html`：封面、回目索引、接續閱讀。
+- `published/c001.html`、`c002.html` …：每回一頁，內文直接寫在 HTML 裡。
+- `published/assets/`：共用的 `style.css`、`reader.js`，以及目錄資料 `toc.js`（只有新增回或回目改名時才會變）。
+
 「發布」一律是兩件事都做，缺一不可：
 
-1. 更新 `published/武林傳奇結局.html`（用各回的 `-revised.txt` 重新產生整本 HTML）。
-2. 更新線上版 Artifact「活俠傳」：把同一份 HTML 重新發布到既有的 Artifact（slug `6bf4f2e1-a44c-4df3-859f-22c5b726783b`，網址 https://claude.ai/artifact/ELCPAomm8Dk9ZHX8xeksqk），不要另開新的。
+1. 用各回的 `-revised.txt` 重新產生 `published/` 網站（`novel_page.py build`）。只有內容有變的檔案會被改寫，所以改一回，只會動那一回的 `cNNN.html`；新增一回時還會動 `index.html` 與 `assets/toc.js`。
+2. 更新線上版 Artifact「活俠傳」：把有變動的檔案重新發布到既有的 Artifact（slug `6bf4f2e1-a44c-4df3-859f-22c5b726783b`，網址 https://claude.ai/artifact/ELCPAomm8Dk9ZHX8xeksqk），不要另開新的。Artifact 的根目錄就是 `published/` 的內容。
 
-兩者都完成後才 commit。
+兩者都完成後才 commit。（舊的單檔 `published/武林傳奇結局.html` 已移除，不再使用。）
 
 ## Git 注意事項
 
