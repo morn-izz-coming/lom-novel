@@ -84,9 +84,10 @@ repo 根目錄就是網站根目錄，GitHub Pages 直接吃根目錄，不需�
 1. 重建網站（在 repo 根目錄執行）：
 
    ```powershell
-   python ..\converter\novel_page.py build B1 . --book 活俠傳 --key lom-xiaozhu --suffix=-revised
+   python ..\converter\novel_page.py build B1 . --book 活俠傳 --key lom-xiaozhu --suffix=-revised --index-bgm 子夜寄君書
    ```
 
+   `--index-bgm 歌名` 讓封面頁（index.html）也放配樂，介面與各章回相同；歌名要在 `bgm.json` 裡，不給就是封面不放音樂。
    `--suffix` 一定要用 `=` 連接；寫成 `--suffix -revised` 會被 argparse 當成另一個選項而報錯。只有內容有變的檔案會被改寫，所以改一回，只會動那一回的 `cNNN.html`；新增一回時還會動 `index.html` 與 `assets/toc.js`。
 
 2. 逐字驗證（需要 playwright）：
@@ -103,7 +104,11 @@ repo 根目錄就是網站根目錄，GitHub Pages 直接吃根目錄，不需�
 python -m http.server 8000
 ```
 
-然後開 http://localhost:8000/
+（或直接雙擊網站目錄裡的 `serve.bat`，它會切到自己所在的資料夾並啟動同一個伺服器，視窗關掉就停止；這支檔案已列入 `.gitignore`，不會被提交，也不會出現在 GitHub Pages。）
+
+然後開 http://localhost:8000/（每次重新發布後都要在這裡驗收，Claude 會幫你在內建瀏覽器開這個網址；YouTube 配樂在 file:// 下不能用）
+
+- **小播放器：** 按「配樂：開」時，YouTube 小播放器（200×200，YouTube 規定的最小尺寸）會顯示幾秒再淡出，之後仍在背景播放；播放出錯或被瀏覽器擋下自動播放時會一直留在畫面上。秒數是 `assets/bgm.js` 開頭的 `PLAYER_SHOW_MS`（毫秒，`0` = 完全不顯示；改的是 `novel_page.py` 裡的 `BGM_JS`，再 build）。
 
 ### GitHub Pages 設定（只需做一次）
 

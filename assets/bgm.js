@@ -1,13 +1,16 @@
-/* 章節配樂：原稿裡獨佔一行的 bgm[名稱] 會變成隱藏標記（.bgm-cue），捲到標記所在位置就換成歌單裡對應的歌。
+/* 配樂：原稿裡獨佔一行的 bgm[名稱] 會變成隱藏標記（.bgm-cue），捲到標記所在位置就換成歌單裡對應的歌。
+   封面頁（index.html）也用同一支：build 加 --index-bgm 歌名，就會在頁首放一個標記。
    歌單是網站根目錄的 bgm.json（名稱 → 網址），全站共用；網址可以是 YouTube 連結或 .mp3 等音檔；bgm[停] 代表音樂淡出停止。
    所有歌都是單曲循環。瀏覽器規定有聲音的媒體要先有使用者互動，所以讀者要自己按一下右下角的配樂開關。 */
 (function(){
   "use strict";
-  var body = document.body, root = document.documentElement;
-  if(body.getAttribute("data-page") !== "chapter") return;
-  var cues = [].slice.call(document.querySelectorAll("#text .bgm-cue"));
+  var root = document.documentElement;
+  var cues = [].slice.call(document.querySelectorAll(".bgm-cue"));   // 章節頁與封面頁都一樣
   if(!cues.length) return;
 
+  // 每次按「開」時，YouTube 小播放器顯示幾毫秒再淡出；0 = 完全不顯示。
+  // 注意：YouTube 規定嵌入播放器的視窗至少 200×200，把它藏起來是灰色地帶，播放錯誤時也看不到原因，所以預設不是 0。
+  var PLAYER_SHOW_MS = 4000;
   var STOP = "停", FADE = 1000, STEP = 50;
   var PREF = ((window.NOVEL && window.NOVEL.key) || "novel") + ":bgm";
   function getPref(){ try{ return localStorage.getItem(PREF) === "1"; }catch(e){ return false; } }
@@ -40,7 +43,7 @@
 
   // ---- 介面：開關按鈕＋小播放器（YouTube 規定嵌入播放器至少 200×113，所以不隱藏）
   var box = document.createElement("div");
-  box.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:15;display:none;width:200px;height:113px;border-radius:8px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.3);background:#000";
+  box.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:15;display:none;width:200px;height:200px;border-radius:8px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.3);background:#000;opacity:1;transition:opacity .8s";
   var holder = document.createElement("div"); holder.id = "bgmPlayer"; box.appendChild(holder);
   document.body.appendChild(box);
   var btn = document.createElement("button");
@@ -95,19 +98,33 @@
     }, STEP);
   }
 
+  // ---- 小播放器的顯示：顯示 ms 毫秒後淡出（淡出後仍保留尺寸，播放不受影響）；ms<=0 直接隱形；Infinity 不淡出
+  var hideTimer = null;
+  function showBox(ms){
+    clearTimeout(hideTimer);
+    box.style.display = "block";
+    box.style.opacity = ms > 0 ? "1" : "0";
+    box.style.pointerEvents = ms > 0 ? "auto" : "none";
+    if(ms > 0 && isFinite(ms)) hideTimer = setTimeout(function(){ box.style.opacity = "0"; box.style.pointerEvents = "none"; }, ms);
+  }
+
   // ---- 引擎：YouTube 與音檔，兩種都單曲循環（播完跳回起點）
   function ensurePlayer(){
     if(player || apiLoading) return;
-    apiLoading = true; box.style.display = "block";
+    apiLoading = true;
     function make(){
       player = new YT.Player("bgmPlayer", {
-        width:200, height:113, playerVars:{ playsinline:1, rel:0 },
+        width:200, height:200, playerVars:{ playsinline:1, rel:0 },
         events:{
           onReady:function(){ ytReady = true; apply(); },
           onStateChange:function(e){
             if(e.data === YT.PlayerState.ENDED && curSong && curSong.kind === "yt"){ player.seekTo(curSong.start || 0, true); player.playVideo(); }
           },
-          onError:function(e){ console.warn("[bgm] YouTube 播放器錯誤代碼", e.data, "（101/150＝禁止嵌入，153＝缺少來源網址，請用 http(s) 開啟）"); }
+          onAutoplayBlocked:function(){ console.warn("[bgm] 瀏覽器擋下自動播放，請在小播放器上點播放"); showBox(Infinity); },
+          onError:function(e){
+            console.warn("[bgm] YouTube 播放器錯誤代碼", e.data, "（101/150＝禁止嵌入，153＝缺少來源網址，請用 http(s) 開啟）");
+            showBox(Infinity);   // 出錯就讓播放器一直留著，讀者與你才看得到錯誤原因
+          }
         }
       });
     }
@@ -154,14 +171,15 @@
   function needYT(){
     return cues.some(function(c){ var s = songs[c.getAttribute("data-bgm")]; return s && s.kind === "yt"; });
   }
+  function openPlayerUI(){ if(needYT()){ showBox(PLAYER_SHOW_MS); ensurePlayer(); } }   // 每次開啟都顯示一下
   function turnOn(){
     enabled = true; armed = false; setPref(true); updateBtn();
-    if(loaded){ if(needYT()) ensurePlayer(); apply(); }
+    if(loaded){ openPlayerUI(); apply(); }
   }
   function turnOff(){
     enabled = false; armed = false; setPref(false);
     tx++; clearInterval(rampTimer); rampTimer = null;
-    stopEngine(); current = null; box.style.display = "none"; updateBtn();
+    stopEngine(); current = null; clearTimeout(hideTimer); box.style.display = "none"; updateBtn();
   }
   btn.addEventListener("click", function(){ if(enabled) turnOff(); else turnOn(); });
 
@@ -202,6 +220,6 @@
         var nm = c.getAttribute("data-bgm");
         if(nm !== STOP && !songs[nm] && !missing[nm]){ missing[nm] = 1; console.warn("[bgm] 歌單裡找不到：" + nm); }
       });
-      if(enabled){ if(needYT()) ensurePlayer(); apply(); }
+      if(enabled){ openPlayerUI(); apply(); }
     });
 })();
