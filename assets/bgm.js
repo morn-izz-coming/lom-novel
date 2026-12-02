@@ -57,6 +57,8 @@
   // ---- 狀態
   var songs = {}, loaded = false, missing = {};
   var enabled = false, armed = false;
+  var wantResume = false;      // 上次是開著的：載入後先嘗試「不用點擊」直接接續
+  var unverified = false;      // 正在試著不點擊就播；確定真的播出聲音之前都是 true
   var current = null;          // 目前要放（或正在放）的歌名
   var curSong = null;          // 引擎裡實際載入的那首
   var vol = 0, tx = 0, rampTimer = null;
@@ -121,9 +123,10 @@
         events:{
           onReady:function(){ ytReady = true; apply(); },
           onStateChange:function(e){
+            if(e.data === 1) unverified = false;   // 1 = PLAYING：確定瀏覽器放行了
             if(e.data === YT.PlayerState.ENDED && curSong && curSong.kind === "yt"){ player.seekTo(curSong.start || 0, true); player.playVideo(); }
           },
-          onAutoplayBlocked:function(){ console.warn("[bgm] 瀏覽器擋下自動播放，請在小播放器上點播放"); pinBox(); },
+          onAutoplayBlocked:function(){ console.warn("[bgm] 瀏覽器擋下自動播放"); if(unverified) fallback(); else pinBox(); },
           onError:function(e){
             console.warn("[bgm] YouTube 播放器錯誤代碼", e.data, "（101/150＝禁止嵌入，153＝缺少來源網址，請用 http(s) 開啟）");
             pinBox();   // 出錯就讓播放器一直留著，讀者與你才看得到錯誤原因
@@ -136,6 +139,23 @@
     window.onYouTubeIframeAPIReady = function(){ if(prev) prev(); make(); };
     var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
   }
+  // 不點擊就接續時，過幾秒檢查有沒有真的在播；沒有（被瀏覽器擋下）就退回「點一下啟動配樂」
+  function watchYT(song, n){
+    setTimeout(function(){
+      if(!unverified || curSong !== song) return;
+      var st = player && player.getPlayerState ? player.getPlayerState() : -1;
+      if(st === 1){ unverified = false; return; }
+      if(st === 3 && n < 2){ watchYT(song, n + 1); return; }   // 還在緩衝，再等一下
+      fallback();
+    }, 3500);
+  }
+  function fallback(){
+    unverified = false; enabled = false; armed = true; pinned = false;
+    tx++; clearInterval(rampTimer); rampTimer = null;
+    stopEngine(); current = null; clearTimeout(hideTimer); box.style.display = "none";
+    GESTURES.forEach(function(t){ document.addEventListener(t, onGesture, true); });
+    updateBtn();
+  }
   function stopEngine(){
     if(!curSong) return;
     if(curSong.kind === "yt"){ if(ytReady) player.pauseVideo(); }
@@ -146,6 +166,7 @@
     curSong = song; setVol(0);
     if(song.kind === "yt"){
       player.loadVideoById({ videoId:song.id, startSeconds:song.start || 0 });
+      if(unverified) watchYT(song, 0);
     }else{
       if(!audio){
         audio = new Audio(); audio.preload = "auto";
@@ -153,7 +174,9 @@
         audio.onended = function(){ if(curSong && curSong.kind === "audio"){ audio.currentTime = curSong.start || 0; audio.play(); } };
       }
       audio.src = song.url; audio.volume = 0;
-      var p = audio.play(); if(p && p.catch) p.catch(function(e){ console.warn("[bgm] 音檔播放被瀏覽器擋下", e); });
+      var p = audio.play();
+      if(p && p.then) p.then(function(){ unverified = false; });
+      if(p && p.catch) p.catch(function(e){ console.warn("[bgm] 音檔播放被瀏覽器擋下", e); if(unverified) fallback(); });
     }
     fade(song.volume);
   }
@@ -185,21 +208,25 @@
     if(loaded){ openPlayerUI(); apply(); }
   }
   function turnOff(){
-    enabled = false; armed = false; pinned = false; setPref(false);
+    enabled = false; armed = false; pinned = false; unverified = false; setPref(false);
     tx++; clearInterval(rampTimer); rampTimer = null;
     stopEngine(); current = null; clearTimeout(hideTimer); box.style.display = "none"; updateBtn();
   }
   btn.addEventListener("click", function(){ if(enabled) turnOff(); else turnOn(); });
 
-  // 上次是開著的：換到新的一回後，瀏覽器要求再有一次互動，讀者點任何地方或按任何鍵就接上
+  // 上次是開著的：載入後先試著直接接續（瀏覽器若允許自動播放就不用點）；
+  // 被擋下的話退回「點一下啟動配樂」，讀者點任何地方或按任何鍵就接上
   var GESTURES = ["pointerdown", "pointerup", "keydown"];
   function onGesture(e){
     if(!armed || btn.contains(e.target)) return;
     GESTURES.forEach(function(t){ document.removeEventListener(t, onGesture, true); });
-    turnOn();
+    if(enabled){   // 正在不點擊接續、還沒確定有聲音：這次互動讓瀏覽器放行，重新載入目前這首
+      unverified = false; armed = false;
+      tx++; clearInterval(rampTimer); rampTimer = null; stopEngine(); current = null; updateBtn(); apply();
+    }else turnOn();
   }
   if(getPref()){
-    armed = true;
+    armed = true; wantResume = true;
     GESTURES.forEach(function(t){ document.addEventListener(t, onGesture, true); });
   }
   updateBtn();
@@ -229,5 +256,6 @@
         if(nm !== STOP && !songs[nm] && !missing[nm]){ missing[nm] = 1; console.warn("[bgm] 歌單裡找不到：" + nm); }
       });
       if(enabled){ openPlayerUI(); apply(); }
+      else if(wantResume){ wantResume = false; unverified = true; enabled = true; updateBtn(); openPlayerUI(); apply(); }
     });
 })();
