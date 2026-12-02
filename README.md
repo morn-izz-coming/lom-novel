@@ -1,5 +1,5 @@
-請把這個資料夾中的小說內容轉換成 HTML 網頁，改寫時不要修改原始文本，但請你建立一個改寫後的 txt 副本，名稱為 `{原始名稱}-revised` 例如 `1_外姓弟子-revised.txt`，然後請把產出的 HTML 放到 published 目錄下。
-未來的運作方式是，我會把一個章回一個章回放入此目錄，並且要求你把現有的章回改寫發布成新版的 HTML，若是無特別要求的章回，你直接拿 `-revised` 版檔案去生產 HTML 就好，若有特別要求你重寫我會聲明。
+請把 `B1/` 裡的小說內容轉換成 HTML 網頁，改寫時不要修改原始文本，但請你建立一個改寫後的 txt 副本，名稱為 `{原始名稱}-revised` 例如 `1_外姓弟子-revised.txt`，同樣放在 `B1/`，然後把產出的網站寫到 repo 根目錄。
+未來的運作方式是，我會把一個章回一個章回放入 `B1/`，並且要求你把現有的章回改寫發布成新版的 HTML，若是無特別要求的章回，你直接拿 `-revised` 版檔案去生產 HTML 就好，若有特別要求你重寫我會聲明。
 
 ## 本世界觀專有詞彙
 
@@ -57,20 +57,68 @@
 
 - **潤飾以語感為準，不追求相似度：** 原稿已寫得好、已有古風味的句子，原樣保留，不為了改而改；只改白話、現代的敘述，並照虛詞慣例（便、將、與、教、給、麼、罷、甚麼、的）。對白保留說話者的口氣。與原稿的相似度只是用來抓「有沒有漏潤白話句」的參考，不是要達成的目標，也不拿來當成績回報。
 
+- **配樂標籤 `bgm[歌名]`：** 作者會在原稿裡用獨佔一行的 `bgm[歌名]` 標示「從這裡開始換成某首配樂」，`bgm[停]` 代表音樂停止。
+  - 潤飾成 `-revised.txt` 時，這一行**整行原樣保留**，位置不動（維持在它原本緊接著的那一段之前），不潤飾、不翻譯、不合併進前後段落，也不計入與原稿的相似度。
+  - `novel_page.py build` 會把這一行轉成隱藏標記 `<span class="bgm-cue" data-bgm="歌名">`，不顯示在內文；`verify` 逐字比對時也不把它算進內文。
+  - **標籤要同時出現在原稿與 `-revised.txt` 才會生效**，因為 build 讀的是 `-revised.txt`。只加在原稿、沒同步到潤飾稿，網頁上就不會有那個 cue。
+  - 歌名對應的網址寫在 **repo 根目錄的 `bgm.json`**，全站共用、只有這一份：網頁直接讀它，build 不複製也不產生副本，所以放心手改。格式 `{"歌名": "網址"}`，值也可寫成 `{"url": …, "volume": 0~100, "start": 秒}`。網址可以是 YouTube 連結（`t=` 可指定起點）或 `.mp3` 等音檔。
+  - build 會檢查內文用到的曲目在 `bgm.json` 裡查不查得到，查不到就印警告；網頁主控台也會對查不到的曲名、無法辨識的網址發出 `[bgm]` 警告。`_` 開頭的欄位不算曲目，`bgm.js` 會略過，可以拿來寫備註。
+  - 全部單曲循環，換歌時淡出淡入各約 1 秒；換章節就是換新網頁，音樂會重新開始。只有內文含 `bgm[…]` 的回，才會載入 `assets/bgm.js`。
+  - YouTube 播放器要透過 http(s) 網址才能播（雙擊開 `file://` 會失敗）：本機測試用 `python -m http.server`，線上就是 GitHub Pages。Claude Artifact 的安全規則擋掉 YouTube，所以 Artifact 版不會有配樂。
+  - 嵌入的 YouTube 影片會不會出現廣告，取決於該影片有沒有開營利，程式關不掉。要完全沒廣告就改放自有音檔（`.mp3` 等）。
+
+## 資料夾結構
+
+repo 根目錄就是網站根目錄，GitHub Pages 直接吃根目錄，不需要 GitHub Actions：
+
+- `index.html`：封面、回目索引、接續閱讀。
+- `c001.html`、`c002.html` …：每回一頁，內文直接寫在 HTML 裡。
+- `bgm.json`：**歌單**，全站共用，只有這一份。曲名 → 網址，供各冊的配樂標籤查用。網頁直接讀它，build 只驗證不改寫。
+- `assets/`：共用的 `style.css`、`reader.js`，以及目錄資料 `toc.js`（只有新增回或回目改名時才會變）；有配樂時另有 `bgm.js`。**`assets/` 底下全是 build 的產生物，不要手改。**
+- `B1/`：**小說來源**。原稿與潤飾稿（`-revised.txt`）。不是網站的一部分，但會跟著 repo 一起被 Pages 公開。
+- `.nojekyll`：叫 Pages 不要跑 Jekyll，照原樣送檔。
+- 轉換腳本 `novel_page.py` 放在 repo 外面的 `..\converter\`，不隨這個 repo 版控。
+
 ## 「發布」的定義
 
-網站結構是「一回一個網頁，由 index 頁索引各篇章」，放在 `published/` 目錄：
+1. 重建網站（在 repo 根目錄執行）：
 
-- `published/index.html`：封面、回目索引、接續閱讀。
-- `published/c001.html`、`c002.html` …：每回一頁，內文直接寫在 HTML 裡。
-- `published/assets/`：共用的 `style.css`、`reader.js`，以及目錄資料 `toc.js`（只有新增回或回目改名時才會變）。
+   ```powershell
+   python ..\converter\novel_page.py build B1 . --book 活俠傳 --key lom-xiaozhu --suffix=-revised
+   ```
 
-「發布」一律是兩件事都做，缺一不可：
+   `--suffix` 一定要用 `=` 連接；寫成 `--suffix -revised` 會被 argparse 當成另一個選項而報錯。只有內容有變的檔案會被改寫，所以改一回，只會動那一回的 `cNNN.html`；新增一回時還會動 `index.html` 與 `assets/toc.js`。
 
-1. 用各回的 `-revised.txt` 重新產生 `published/` 網站（`novel_page.py build`）。只有內容有變的檔案會被改寫，所以改一回，只會動那一回的 `cNNN.html`；新增一回時還會動 `index.html` 與 `assets/toc.js`。
-2. 更新線上版 Artifact「活俠傳」：把有變動的檔案重新發布到既有的 Artifact（slug `6bf4f2e1-a44c-4df3-859f-22c5b726783b`，網址 https://claude.ai/artifact/ELCPAomm8Dk9ZHX8xeksqk），不要另開新的。Artifact 的根目錄就是 `published/` 的內容。
+2. 逐字驗證（需要 playwright）：
 
-兩者都完成後才 commit。（舊的單檔 `published/武林傳奇結局.html` 已移除，不再使用。）
+   ```powershell
+   python ..\converter\novel_page.py verify . B1 --suffix=-revised
+   ```
+
+3. commit 後 push 到 GitHub，Pages 會自動更新。
+
+本機預覽（配樂需要 http(s) 才能播，不能雙擊開檔）：
+
+```powershell
+python -m http.server 8000
+```
+
+然後開 http://localhost:8000/
+
+### GitHub Pages 設定（只需做一次）
+
+建好 GitHub repo 之後：
+
+```powershell
+git remote add origin https://github.com/<帳號>/<repo名>.git
+git push -u origin main
+```
+
+再到 repo 的 Settings → Pages，Source 選 **Deploy from a branch**，分支 `main`、資料夾 `/ (root)`。網址會是 `https://<帳號>.github.io/<repo名>/`。免費方案的 Pages 需要 public repo，所以 `B1/` 的原稿也會公開；原稿本來就在 public repo 裡，這不算額外曝光。
+
+### 舊的線上 Artifact
+
+線上另有一份 Artifact「活俠傳」（slug `6bf4f2e1-a44c-4df3-859f-22c5b726783b`，網址 https://claude.ai/artifact/ELCPAomm8Dk9ZHX8xeksqk），其根目錄就是網站檔案。Artifact 擋掉 YouTube，所以**不要把 `assets/bgm.js` 與含 `bgm-cue` 的 `cNNN.html` 推上去**，否則讀者會看到一顆沒作用的配樂按鈕。GitHub Pages 成為正式線上版之後，Artifact 僅作為舊版鏡像。
 
 ## Git 注意事項
 
