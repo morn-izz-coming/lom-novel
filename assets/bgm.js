@@ -49,14 +49,18 @@
   box.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:15;display:none;width:200px;height:200px;border-radius:8px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.3);background:#000;opacity:1;transition:opacity .8s";
   var holder = document.createElement("div"); holder.id = "bgmPlayer"; box.appendChild(holder);
   document.body.appendChild(box);
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:16;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.15)";
-  document.body.appendChild(btn);
+  var ctl = document.createElement("div");
+  ctl.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:16;display:flex;gap:8px;max-width:calc(100vw - 24px)";
+  var PILL = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.15)";
+  function mkBtn(){ var b = document.createElement("button"); b.type = "button"; b.style.cssText = PILL; ctl.appendChild(b); return b; }
+  var btn = mkBtn();        // 關著時：開啟配樂
+  var pauseBtn = mkBtn();   // 開著時：暫停／播放
+  var offBtn = mkBtn();     // 開著時：關閉配樂
+  document.body.appendChild(ctl);
 
   // ---- 狀態
   var songs = {}, loaded = false, missing = {};
-  var enabled = false, armed = false;
+  var enabled = false, armed = false, paused = false;   // paused：讀者按了「暫停」（影片區保持顯示，不重載）
   var wantResume = false;      // 上次是開著的：載入後先嘗試「不用點擊」直接接續
   var unverified = false;      // 正在試著不點擊就播；確定真的播出聲音之前都是 true
   var current = null;          // 目前要放（或正在放）的歌名
@@ -65,8 +69,14 @@
   var player = null, ytReady = false, apiLoading = false, audio = null;
 
   function updateBtn(){
-    btn.textContent = enabled ? (current ? "🎵 " + current : "🎵 配樂：開") : (armed ? "🎵 點一下啟動配樂" : "🎵 配樂：關");
-    btn.setAttribute("aria-pressed", String(enabled));
+    btn.style.display = enabled ? "none" : "";
+    pauseBtn.style.display = offBtn.style.display = enabled ? "" : "none";
+    btn.textContent = armed ? "🎵 點一下啟動配樂" : "🎵 配樂：關";
+    btn.setAttribute("aria-pressed", "false");
+    pauseBtn.textContent = paused ? "▶ 播放" : "⏸ 暫停";
+    pauseBtn.setAttribute("aria-pressed", String(paused));
+    pauseBtn.title = current ? "🎵 " + current : "🎵 配樂";
+    offBtn.textContent = "關"; offBtn.title = "關閉配樂";
   }
 
   // ---- 目前該放哪首：依文件順序，取「最後一個已經捲到的標記」
@@ -124,6 +134,7 @@
           onReady:function(){ ytReady = true; apply(); },
           onStateChange:function(e){
             if(e.data === 1) unverified = false;   // 1 = PLAYING：確定瀏覽器放行了
+            if(e.data === 1 && paused){ paused = false; updateBtn(); if(!pinned) showBox(boxMs()); }   // 讀者直接點影片區（例如跳過廣告後）開始播了
             if(e.data === YT.PlayerState.ENDED && curSong && curSong.kind === "yt"){ player.seekTo(curSong.start || 0, true); player.playVideo(); }
           },
           onAutoplayBlocked:function(){ console.warn("[bgm] 瀏覽器擋下自動播放"); if(unverified) fallback(); else pinBox(); },
@@ -150,7 +161,7 @@
     }, 3500);
   }
   function fallback(){
-    unverified = false; enabled = false; armed = true; pinned = false;
+    unverified = false; enabled = false; armed = true; pinned = false; paused = false;
     tx++; clearInterval(rampTimer); rampTimer = null;
     stopEngine(); current = null; clearTimeout(hideTimer); box.style.display = "none";
     GESTURES.forEach(function(t){ document.addEventListener(t, onGesture, true); });
@@ -183,7 +194,7 @@
 
   // ---- 依捲動位置切歌
   function apply(){
-    if(!enabled || !loaded) return;
+    if(!enabled || !loaded || paused) return;
     var want = desired();
     if(want === current) return;
     var song = want ? songs[want] : null;
@@ -201,24 +212,57 @@
   function pinBox(){ pinned = true; showBox(Infinity); }
   function boxMs(){ return phone.matches ? PLAYER_SHOW_MS : Infinity; }   // 只有手機版面才淡出
   function openPlayerUI(){ if(needYT()){ showBox(boxMs()); ensurePlayer(); } }   // 每次開啟都顯示一下
-  function onPhoneChange(){ if(enabled && !pinned && box.style.display === "block") showBox(boxMs()); }
+  function onPhoneChange(){ if(enabled && !pinned && !paused && box.style.display === "block") showBox(boxMs()); }
   if(phone.addEventListener) phone.addEventListener("change", onPhoneChange); else if(phone.addListener) phone.addListener(onPhoneChange);
   function turnOn(){
     enabled = true; armed = false; setPref(true); updateBtn();
     if(loaded){ openPlayerUI(); apply(); }
   }
   function turnOff(){
-    enabled = false; armed = false; pinned = false; unverified = false; setPref(false);
+    enabled = false; armed = false; pinned = false; unverified = false; paused = false; setPref(false);
     tx++; clearInterval(rampTimer); rampTimer = null;
     stopEngine(); current = null; clearTimeout(hideTimer); box.style.display = "none"; updateBtn();
   }
-  btn.addEventListener("click", function(){ if(enabled) turnOff(); else turnOn(); });
+  // ---- 暫停／播放：只用 pauseVideo / playVideo，不重載影片（重載會再跳一次廣告）。
+  // 暫停時影片區一律顯示出來、不淡出，讀者才點得到它（例如跳過廣告）；按「播放」才依手機版面的規則再淡出。
+  function pauseEngine(){
+    if(!curSong) return;
+    if(curSong.kind === "yt"){ if(ytReady) player.pauseVideo(); }
+    else if(audio) audio.pause();
+  }
+  function playEngine(){
+    if(!curSong) return;
+    if(curSong.kind === "yt"){ if(ytReady) player.playVideo(); }
+    else if(audio){ var p = audio.play(); if(p && p.catch) p.catch(function(){}); }
+  }
+  function pause(){
+    if(!enabled || paused) return;
+    paused = true; unverified = false;
+    if(armed){ armed = false; GESTURES.forEach(function(t){ document.removeEventListener(t, onGesture, true); }); }
+    tx++; clearInterval(rampTimer); rampTimer = null;   // 取消進行到一半的換歌
+    pauseEngine();
+    if(needYT()) showBox(Infinity);
+    updateBtn();
+  }
+  function resume(){
+    if(!paused) return;
+    paused = false;
+    var want = desired(), song = want ? songs[want] : null;
+    if(curSong && song && curSong === song){ current = want; playEngine(); fade(song.volume); }   // 還是同一首：接著播
+    else if(!song){ stopEngine(); current = null; }   // 暫停期間捲到了「停」
+    else{ current = null; apply(); }                   // 暫停期間捲到別首：換歌
+    if(needYT() && !pinned) showBox(boxMs());
+    updateBtn();
+  }
+  btn.addEventListener("click", function(){ if(!enabled) turnOn(); });
+  pauseBtn.addEventListener("click", function(){ if(paused) resume(); else pause(); });
+  offBtn.addEventListener("click", turnOff);
 
   // 上次是開著的：載入後先試著直接接續（瀏覽器若允許自動播放就不用點）；
   // 被擋下的話退回「點一下啟動配樂」，讀者點任何地方或按任何鍵就接上
   var GESTURES = ["pointerdown", "pointerup", "keydown"];
   function onGesture(e){
-    if(!armed || btn.contains(e.target)) return;
+    if(!armed || ctl.contains(e.target)) return;
     GESTURES.forEach(function(t){ document.removeEventListener(t, onGesture, true); });
     if(enabled){   // 正在不點擊接續、還沒確定有聲音：這次互動讓瀏覽器放行，重新載入目前這首
       unverified = false; armed = false;
