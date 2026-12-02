@@ -60,7 +60,7 @@
 
   // ---- 狀態
   var songs = {}, loaded = false, missing = {};
-  var enabled = false, armed = false, paused = false;   // paused：讀者按了「暫停」（影片區保持顯示，不重載）
+  var enabled = false, armed = false, paused = false, choosing = false;   // paused：讀者按了暫停（影片區保持顯示，不重載）；choosing：暫停後再點一下，正在選「播放／關閉」
   var wantResume = false;      // 上次是開著的：載入後先嘗試「不用點擊」直接接續
   var unverified = false;      // 正在試著不點擊就播；確定真的播出聲音之前都是 true
   var current = null;          // 目前要放（或正在放）的歌名
@@ -69,14 +69,14 @@
   var player = null, ytReady = false, apiLoading = false, audio = null;
 
   function updateBtn(){
-    btn.style.display = enabled ? "none" : "";
-    pauseBtn.style.display = offBtn.style.display = enabled ? "" : "none";
-    btn.textContent = armed ? "🎵 點一下啟動配樂" : "🎵 配樂：關";
-    btn.setAttribute("aria-pressed", "false");
-    pauseBtn.textContent = paused ? "▶ 播放" : "⏸ 暫停";
-    pauseBtn.setAttribute("aria-pressed", String(paused));
-    pauseBtn.title = current ? "🎵 " + current : "🎵 配樂";
-    offBtn.textContent = "關"; offBtn.title = "關閉配樂";
+    // 三段式：關／播放中（顯示曲名）／暫停（顯示「配樂：暫停」）都只有一顆；暫停後再點一下才分成「播放」「關閉」兩顆
+    var split = enabled && paused && choosing;
+    btn.style.display = split ? "none" : "";
+    pauseBtn.style.display = offBtn.style.display = split ? "" : "none";
+    btn.textContent = enabled ? (paused ? "🎵 配樂：暫停" : (current ? "🎵 " + current : "🎵 配樂：開")) : (armed ? "🎵 點一下啟動配樂" : "🎵 配樂：關");
+    btn.setAttribute("aria-pressed", String(enabled));
+    pauseBtn.textContent = "▶ 播放";
+    offBtn.textContent = "關閉";
   }
 
   // ---- 目前該放哪首：依文件順序，取「最後一個已經捲到的標記」
@@ -134,7 +134,7 @@
           onReady:function(){ ytReady = true; apply(); },
           onStateChange:function(e){
             if(e.data === 1) unverified = false;   // 1 = PLAYING：確定瀏覽器放行了
-            if(e.data === 1 && paused){ paused = false; updateBtn(); if(!pinned) showBox(boxMs()); }   // 讀者直接點影片區（例如跳過廣告後）開始播了
+            if(e.data === 1 && paused){ paused = false; choosing = false; updateBtn(); if(!pinned) showBox(boxMs()); }   // 讀者直接點影片區（例如跳過廣告後）開始播了
             if(e.data === YT.PlayerState.ENDED && curSong && curSong.kind === "yt"){ player.seekTo(curSong.start || 0, true); player.playVideo(); }
           },
           onAutoplayBlocked:function(){ console.warn("[bgm] 瀏覽器擋下自動播放"); if(unverified) fallback(); else pinBox(); },
@@ -161,7 +161,7 @@
     }, 3500);
   }
   function fallback(){
-    unverified = false; enabled = false; armed = true; pinned = false; paused = false;
+    unverified = false; enabled = false; armed = true; pinned = false; paused = false; choosing = false;
     tx++; clearInterval(rampTimer); rampTimer = null;
     stopEngine(); current = null; clearTimeout(hideTimer); box.style.display = "none";
     GESTURES.forEach(function(t){ document.addEventListener(t, onGesture, true); });
@@ -219,7 +219,7 @@
     if(loaded){ openPlayerUI(); apply(); }
   }
   function turnOff(){
-    enabled = false; armed = false; pinned = false; unverified = false; paused = false; setPref(false);
+    enabled = false; armed = false; pinned = false; unverified = false; paused = false; choosing = false; setPref(false);
     tx++; clearInterval(rampTimer); rampTimer = null;
     stopEngine(); current = null; clearTimeout(hideTimer); box.style.display = "none"; updateBtn();
   }
@@ -237,7 +237,7 @@
   }
   function pause(){
     if(!enabled || paused) return;
-    paused = true; unverified = false;
+    paused = true; choosing = false; unverified = false;
     if(armed){ armed = false; GESTURES.forEach(function(t){ document.removeEventListener(t, onGesture, true); }); }
     tx++; clearInterval(rampTimer); rampTimer = null;   // 取消進行到一半的換歌
     pauseEngine();
@@ -246,7 +246,7 @@
   }
   function resume(){
     if(!paused) return;
-    paused = false;
+    paused = false; choosing = false;
     var want = desired(), song = want ? songs[want] : null;
     if(curSong && song && curSong === song){ current = want; playEngine(); fade(song.volume); }   // 還是同一首：接著播
     else if(!song){ stopEngine(); current = null; }   // 暫停期間捲到了「停」
@@ -254,8 +254,13 @@
     if(needYT() && !pinned) showBox(boxMs());
     updateBtn();
   }
-  btn.addEventListener("click", function(){ if(!enabled) turnOn(); });
-  pauseBtn.addEventListener("click", function(){ if(paused) resume(); else pause(); });
+  // 操作流程：關 →（點）→ 播放中 →（點）→ 暫停 →（點）→ 分成「播放」「關閉」；播放＝接續，關閉＝關掉（再開會重載）
+  btn.addEventListener("click", function(){
+    if(!enabled) turnOn();
+    else if(!paused) pause();
+    else{ choosing = true; updateBtn(); }
+  });
+  pauseBtn.addEventListener("click", resume);
   offBtn.addEventListener("click", turnOff);
 
   // 上次是開著的：載入後先試著直接接續（瀏覽器若允許自動播放就不用點）；
