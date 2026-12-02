@@ -75,6 +75,7 @@ repo 根目錄就是網站根目錄，GitHub Pages 直接吃根目錄，不需�
 - `index.html`：封面、回目索引、接續閱讀。
 - `c001.html`、`c002.html` …：每回一頁，內文直接寫在 HTML 裡。
 - `bgm.json`：**歌單**，全站共用，只有這一份。曲名 → 網址，供各冊的配樂標籤查用。網頁直接讀它，build 只驗證不改寫。
+- `favicon.svg`、`favicon.ico`、`apple-touch-icon.png`：網站圖示（朱紅印章底、米白「俠」字，配色同封面朱印）。手動維護、build 不會產生也不會覆蓋；每一頁的 `<head>` 由 `novel_page.py` 加上引用。
 - `assets/`：共用的 `style.css`、`reader.js`，以及目錄資料 `toc.js`（只有新增回或回目改名時才會變）；有配樂時另有 `bgm.js`。**`assets/` 底下全是 build 的產生物，不要手改。**
 - `B1/`：**小說來源**。原稿與潤飾稿（`-revised.txt`）。不是網站的一部分，但會跟著 repo 一起被 Pages 公開。
 - `.nojekyll`：叫 Pages 不要跑 Jekyll，照原樣送檔。
@@ -124,7 +125,7 @@ git push -u origin main
 
 ### 舊的線上 Artifact
 
-線上另有一份 Artifact「活俠傳」（slug `6bf4f2e1-a44c-4df3-859f-22c5b726783b`，網址 https://claude.ai/artifact/ELCPAomm8Dk9ZHX8xeksqk），其根目錄就是網站檔案。Artifact 擋掉 YouTube，所以**不要把 `assets/bgm.js` 與含 `bgm-cue` 的 `cNNN.html` 推上去**，否則讀者會看到一顆沒作用的配樂按鈕。GitHub Pages 成為正式線上版之後，Artifact 僅作為舊版鏡像。
+舊的 Artifact「活俠傳」（slug `6bf4f2e1-a44c-4df3-859f-22c5b726783b`，網址 https://claude.ai/artifact/ELCPAomm8Dk9ZHX8xeksqk）已**停用，不再放章回內容**，改成「頁面已遷移至 GitHub Page」的轉址頁：`index.html` 與 `c001`～`c016.html` 全是同一張頁（沿用 `assets/style.css` 的風格），倒數 5 秒後嘗試轉到 https://morn-izz-coming.github.io/lom-novel/，並附「立即前往」按鈕。Artifact 的沙盒不允許頁面自動轉址（實測會被擋下），所以實際上讀者要按按鈕；被擋時頁面會改顯示提示與網址。**之後發布不要再推任何東西到這個 Artifact**；日後新增章回也不需要，GitHub Pages 才是正式線上版。
 
 ## Git 注意事項
 
