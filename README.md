@@ -108,7 +108,7 @@ python -m http.server 8000
 
 然後開 http://localhost:8000/（每次重新發布後都要在這裡驗收，Claude 會幫你在內建瀏覽器開這個網址；YouTube 配樂在 file:// 下不能用）
 
-- **小播放器：** 按「配樂：開」時，YouTube 小播放器（200×200，YouTube 規定的最小尺寸）會顯示幾秒再淡出，之後仍在背景播放；播放出錯或被瀏覽器擋下自動播放時會一直留在畫面上。秒數是 `assets/bgm.js` 開頭的 `PLAYER_SHOW_MS`（毫秒，`0` = 完全不顯示；改的是 `novel_page.py` 裡的 `BGM_JS`，再 build）。
+- **小播放器：** 按「配樂：開」時會顯示 YouTube 小播放器（200×200，YouTube 規定的最小尺寸）。**只有手機版面（視窗寬度 ≤ 560px）**才會在顯示約 4 秒後淡出，因為手機上它會蓋住「上一回」按鈕；其他裝置一律保持顯示、不隱藏（YouTube 要求嵌入播放器須看得見）。播放出錯或被瀏覽器擋下自動播放時，不分裝置都常駐。秒數與斷點是 `assets/bgm.js` 開頭的 `PLAYER_SHOW_MS`（`0` = 手機上完全不顯示）與 `PHONE_MAX_W`；這些常數在 `novel_page.py` 的 `BGM_JS`，改完要重新 build。
 
 ### GitHub Pages 設定（只需做一次）
 

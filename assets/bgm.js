@@ -8,9 +8,12 @@
   var cues = [].slice.call(document.querySelectorAll(".bgm-cue"));   // 章節頁與封面頁都一樣
   if(!cues.length) return;
 
-  // 每次按「開」時，YouTube 小播放器顯示幾毫秒再淡出；0 = 完全不顯示。
-  // 注意：YouTube 規定嵌入播放器的視窗至少 200×200，把它藏起來是灰色地帶，播放錯誤時也看不到原因，所以預設不是 0。
-  var PLAYER_SHOW_MS = 4000;
+  // YouTube 小播放器只在「手機版面」（視窗寬度 ≤ PHONE_MAX_W，與 style.css 的手機斷點相同）才會淡出，
+  // 因為手機上它會蓋住「上一回」按鈕；其他裝置一律保持顯示，不隱藏。
+  // 手機版面：每次按「開」顯示 PLAYER_SHOW_MS 毫秒再淡出；0 = 完全不顯示。
+  // 注意：YouTube 規定嵌入播放器至少 200×200 且須看得見，把它藏起來是灰色地帶；播放錯誤時也看不到原因，所以出錯時一律常駐。
+  var PLAYER_SHOW_MS = 4000, PHONE_MAX_W = 560;
+  var phone = window.matchMedia("(max-width:" + PHONE_MAX_W + "px)");
   var STOP = "停", FADE = 1000, STEP = 50;
   var PREF = ((window.NOVEL && window.NOVEL.key) || "novel") + ":bgm";
   function getPref(){ try{ return localStorage.getItem(PREF) === "1"; }catch(e){ return false; } }
@@ -120,10 +123,10 @@
           onStateChange:function(e){
             if(e.data === YT.PlayerState.ENDED && curSong && curSong.kind === "yt"){ player.seekTo(curSong.start || 0, true); player.playVideo(); }
           },
-          onAutoplayBlocked:function(){ console.warn("[bgm] 瀏覽器擋下自動播放，請在小播放器上點播放"); showBox(Infinity); },
+          onAutoplayBlocked:function(){ console.warn("[bgm] 瀏覽器擋下自動播放，請在小播放器上點播放"); pinBox(); },
           onError:function(e){
             console.warn("[bgm] YouTube 播放器錯誤代碼", e.data, "（101/150＝禁止嵌入，153＝缺少來源網址，請用 http(s) 開啟）");
-            showBox(Infinity);   // 出錯就讓播放器一直留著，讀者與你才看得到錯誤原因
+            pinBox();   // 出錯就讓播放器一直留著，讀者與你才看得到錯誤原因
           }
         }
       });
@@ -171,13 +174,18 @@
   function needYT(){
     return cues.some(function(c){ var s = songs[c.getAttribute("data-bgm")]; return s && s.kind === "yt"; });
   }
-  function openPlayerUI(){ if(needYT()){ showBox(PLAYER_SHOW_MS); ensurePlayer(); } }   // 每次開啟都顯示一下
+  var pinned = false;   // 出錯或自動播放被擋：播放器常駐，不淡出
+  function pinBox(){ pinned = true; showBox(Infinity); }
+  function boxMs(){ return phone.matches ? PLAYER_SHOW_MS : Infinity; }   // 只有手機版面才淡出
+  function openPlayerUI(){ if(needYT()){ showBox(boxMs()); ensurePlayer(); } }   // 每次開啟都顯示一下
+  function onPhoneChange(){ if(enabled && !pinned && box.style.display === "block") showBox(boxMs()); }
+  if(phone.addEventListener) phone.addEventListener("change", onPhoneChange); else if(phone.addListener) phone.addListener(onPhoneChange);
   function turnOn(){
     enabled = true; armed = false; setPref(true); updateBtn();
     if(loaded){ openPlayerUI(); apply(); }
   }
   function turnOff(){
-    enabled = false; armed = false; setPref(false);
+    enabled = false; armed = false; pinned = false; setPref(false);
     tx++; clearInterval(rampTimer); rampTimer = null;
     stopEngine(); current = null; clearTimeout(hideTimer); box.style.display = "none"; updateBtn();
   }
