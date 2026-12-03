@@ -15,7 +15,8 @@
   var PLAYER_SHOW_MS = 4000, PHONE_MAX_W = 560;
   var phone = window.matchMedia("(max-width:" + PHONE_MAX_W + "px)");
   var STOP = "停", FADE = 1000, STEP = 50;
-  var PREF = ((window.NOVEL && window.NOVEL.key) || "novel") + ":bgm";
+  var KEY = (window.NOVEL && window.NOVEL.key) || "novel";
+  var PREF = KEY + ":bgm";
   function getPref(){ try{ return localStorage.getItem(PREF) === "1"; }catch(e){ return false; } }
   function setPref(v){ try{ localStorage.setItem(PREF, v ? "1" : "0"); }catch(e){} }
 
@@ -307,4 +308,59 @@
       if(enabled){ openPlayerUI(); apply(); }
       else if(wantResume){ wantResume = false; unverified = true; enabled = true; updateBtn(); openPlayerUI(); apply(); }
     });
+
+  // ---- 配樂說明（只在封面頁）：沒看過就自動跳出一次；用任何方式關掉都算看過，之後可從「字」面板再打開。
+  // 放在最後，萬一這段出錯也不影響上面的配樂。
+  // 封面頁沒有配樂標記（build 沒給 --index-bgm）時不會載入 bgm.js，也就不會出現說明。
+  if(document.body.getAttribute("data-page") === "index") setupGuide();
+  function setupGuide(){
+    var SEEN = KEY + ":bgm-guide";
+    var dlg = document.createElement("dialog");
+    dlg.className = "guide";
+    dlg.setAttribute("aria-labelledby", "guideTitle");
+    document.body.appendChild(dlg);
+
+    function boxRule(){   // 依打開當下的版面寬度，只講讀者這台裝置適用的規則
+      if(phone.matches) return "開始播放時，左下角會出現 YouTube 小視窗，約 " + PLAYER_SHOW_MS / 1000 + " 秒後淡出，音樂照常播放。";
+      return "開始播放時，左下角會出現 YouTube 小視窗，播放期間一直顯示。";
+    }
+    function open(){
+      dlg.innerHTML =
+        '<div class="in">' +
+        '<h3 id="guideTitle">配樂說明</h3>' +
+        '<p>本站各回配有配樂，捲到特定段落會自動換曲。右下角的按鈕控制配樂：</p>' +
+        '<ul>' +
+          '<li>「🎵 配樂：關」：點一下開始播放，按鈕改顯示曲名。</li>' +
+          '<li>播放中再點一下：暫停。</li>' +
+          '<li>暫停中再點一下：分成「▶ 播放」「關閉」兩顆。「播放」從暫停處接著播；「關閉」把配樂關掉，之後再開會從頭播，可能再跳一次廣告。</li>' +
+        '</ul>' +
+        '<h4>YouTube 小視窗</h4>' +
+        '<p>' + boxRule() + '</p>' +
+        '<p>暫停時小視窗會保持顯示，需要時可以直接點它，例如跳過廣告。播放出錯時小視窗也會留著，方便看錯誤原因。</p>' +
+        '<h4>記住開關</h4>' +
+        '<p>開過配樂的話，下次進來配樂會維持開啟（從該曲起點播放，不會接續上次的進度）；若瀏覽器不允許自動播放，按鈕會顯示「點一下啟動配樂」，點頁面任何地方即可。</p>' +
+        '<p class="foot">之後可在右上角「字」→「配樂說明」再看一次。</p>' +
+        '<div class="ok"><button type="button" class="btn primary">知道了</button></div>' +
+        '</div>';
+      dlg.querySelector(".ok button").addEventListener("click", function(){ dlg.close(); });
+      dlg.showModal();
+    }
+    // 按 Esc 也會觸發 close，所以「看過」只需要在這裡記一次
+    dlg.addEventListener("close", function(){ try{ localStorage.setItem(SEEN, "1"); }catch(e){} });
+    // dialog 本身沒有 padding，target 是它就代表點在內容外的暗色區域。
+    // 按下時也要在暗色區域才算，否則在內文選字、拖到外面才放開，也會被當成點外面而關掉
+    var downOnBackdrop = false;
+    dlg.addEventListener("pointerdown", function(e){ downOnBackdrop = e.target === dlg; });
+    dlg.addEventListener("click", function(e){ if(downOnBackdrop && e.target === dlg) dlg.close(); });
+
+    var panel = document.getElementById("panel");
+    var row = document.createElement("div"); row.className = "row";
+    row.innerHTML = '<label>配樂</label><button type="button" class="guide-open">配樂說明</button>';
+    row.querySelector("button").addEventListener("click", function(){ panel.classList.remove("on"); open(); });
+    panel.appendChild(row);
+
+    var seen;
+    try{ seen = localStorage.getItem(SEEN) === "1"; }catch(e){ seen = true; }   // 存不了記錄的瀏覽器就不自動跳，免得每次都跳
+    if(!seen) open();
+  }
 })();
