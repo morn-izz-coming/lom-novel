@@ -65,6 +65,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--seal);outline-offse
 .chap-head .orn{margin-top:22px;color:var(--line);letter-spacing:1em;font-size:12px}
 .text{font-size:var(--fs);line-height:var(--lh);text-align:justify}
 .text p{margin:0 0 .55em;text-indent:2em;white-space:pre-wrap;word-break:break-word}
+.text .em-heavy{font-weight:900}
+.text .em-light{font-weight:100}
 .text .gap{height:1.4em;text-align:center}
 .text .gap::before{content:"◇　◇　◇";color:var(--ink-soft);opacity:.5;font-size:.7em;letter-spacing:.2em}
 .text .gap.dup,.text .gap.tail{display:none}
