@@ -8,7 +8,9 @@
 - **原稿絕不修改。** 改寫稿另存同資料夾，檔名 `N_標題-revised.txt`，例如 `1_外姓弟子-revised.txt`。
 - 沒有特別聲明的回，直接拿現有的 `-revised.txt` 去 build；作者說「重寫」才重潤。
 - 潤飾金庸筆調時用 skill：`jinyong-style-lexicon`（用詞對照與潤飾原則）、`jinyong-show-dont-tell`（演出改寫）；轉換與發布用 `novel-to-web-reader`。
-- 潤飾或改寫任何一回之前，先載入 skill `lom-characters`（人物設定），對照該回出場角色的年齡感、外貌、能力與說話口吻挑詞，例如二師兄是成年的掌刑使，不可寫「小小年紀」；小竹不會武功，不可寫「功力」。新章回出現新角色或人設變化時，一併補進該 skill。
+- 要討論劇情、人物或全書走向時，先讀 `notes/全書摘要.md`（每回的劇情、出場人物、伏筆、時間點），需要細節再回去讀該回原稿。
+- 潤飾或改寫任何一回之前，先讀 `notes/人物設定.md`，對照該回出場角色的年齡感、外貌、能力與說話口吻挑詞，例如二師兄是成年的掌刑使，不可寫「小小年紀」；小竹不會武功，不可寫「功力」。
+- 每發布一回新章回，就把該回補進 `notes/全書摘要.md`；出現新角色或人設變化時，一併補進 `notes/人物設定.md`。
 - 驗收前不要自動 commit；等作者說可以。回覆一律用繁體中文（台灣用語），先給兩三句結論。
 - 本專案的異動不走 TDD，也不做 code review：不派 `tdd-implementer` 與 `code-reviewer`，直接自己動手。這條覆蓋全域 `CLAUDE.md` 的「任務執行模式」。改到內文或轉換腳本時，仍要照「『發布』的定義」重建並逐字驗證。
 
@@ -19,6 +21,7 @@
 3. `assets/` 底下全是 build 產生物，不要手改；`bgm.json`、`favicon.*`、`apple-touch-icon.png` 是手動維護，build 不會動。
 4. 不要再推任何東西到舊的 claude.ai Artifact（見最後一節）。
 5. 不要提交 `*.bak-*` 備份檔。`.claude/` 也已在 `.gitignore`（skill 與轉換腳本不進版控），不要提交。
+6. `notes/` 在 `.gitignore` 裡，永遠不要提交：裡面記了作者刻意不點破的伏筆，repo 是 public 的，提交等於對讀者劇透。備份由作者自己處理。
 
 ## 本世界觀專有詞彙
 
@@ -114,6 +117,7 @@ repo 根目錄就是網站根目錄，GitHub Pages 直接吃根目錄，不需�
 - `.nojekyll`：叫 Pages 不要跑 Jekyll，照原樣送檔。
 - 轉換腳本 `novel_page.py` 隨 `novel-to-web-reader` skill 放在一起，只有這一份（原 README 的 `..\converter\` 與舊的 `converter/` 已淘汰，不要再用）。
 - `.claude/skills/`：本專案用的三個 skill，以及轉換腳本。
+- `notes/`：給 Claude 用的設定文件，`人物設定.md` 與 `全書摘要.md`。不進版控、不公開。
 
 ## 「發布」的定義
 
