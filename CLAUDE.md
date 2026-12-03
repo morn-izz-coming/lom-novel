@@ -9,6 +9,7 @@
 - 沒有特別聲明的回，直接拿現有的 `-revised.txt` 去 build；作者說「重寫」才重潤。
 - 潤飾金庸筆調時用 skill：`jinyong-style-lexicon`（用詞對照與潤飾原則）、`jinyong-show-dont-tell`（演出改寫）；轉換與發布用 `novel-to-web-reader`。
 - 驗收前不要自動 commit；等作者說可以。回覆一律用繁體中文（台灣用語），先給兩三句結論。
+- 本專案的異動不走 TDD，也不做 code review：不派 `tdd-implementer` 與 `code-reviewer`，直接自己動手。這條覆蓋全域 `CLAUDE.md` 的「任務執行模式」。改到內文或轉換腳本時，仍要照「『發布』的定義」重建並逐字驗證。
 
 ## 硬規則（不得違反）
 
