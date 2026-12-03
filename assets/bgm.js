@@ -134,7 +134,7 @@
         events:{
           onReady:function(){ ytReady = true; apply(); },
           onStateChange:function(e){
-            if(e.data === 1) unverified = false;   // 1 = PLAYING：確定瀏覽器放行了
+            if(e.data === 1) confirmPlaying();   // 1 = PLAYING
             if(e.data === 1 && paused){ paused = false; choosing = false; updateBtn(); if(!pinned) showBox(boxMs()); }   // 讀者直接點影片區（例如跳過廣告後）開始播了
             if(e.data === YT.PlayerState.ENDED && curSong && curSong.kind === "yt"){ player.seekTo(curSong.start || 0, true); player.playVideo(); }
           },
@@ -156,7 +156,7 @@
     setTimeout(function(){
       if(!unverified || curSong !== song) return;
       var st = player && player.getPlayerState ? player.getPlayerState() : -1;
-      if(st === 1){ unverified = false; return; }
+      if(st === 1){ confirmPlaying(); return; }
       if(st === 3 && n < 2){ watchYT(song, n + 1); return; }   // 還在緩衝，再等一下
       fallback();
     }, 3500);
@@ -187,7 +187,7 @@
       }
       audio.src = song.url; audio.volume = 0;
       var p = audio.play();
-      if(p && p.then) p.then(function(){ unverified = false; });
+      if(p && p.then) p.then(confirmPlaying);
       if(p && p.catch) p.catch(function(e){ console.warn("[bgm] 音檔播放被瀏覽器擋下", e); if(unverified) fallback(); });
     }
     fade(song.volume);
@@ -239,7 +239,7 @@
   function pause(){
     if(!enabled || paused) return;
     paused = true; choosing = false; unverified = false;
-    if(armed){ armed = false; GESTURES.forEach(function(t){ document.removeEventListener(t, onGesture, true); }); }
+    disarm();
     tx++; clearInterval(rampTimer); rampTimer = null;   // 取消進行到一半的換歌
     pauseEngine();
     if(needYT()) showBox(Infinity);
@@ -267,11 +267,20 @@
   // 上次是開著的：載入後先試著直接接續（瀏覽器若允許自動播放就不用點）；
   // 被擋下的話退回「點一下啟動配樂」，讀者點任何地方或按任何鍵就接上
   var GESTURES = ["pointerdown", "pointerup", "keydown"];
+  function disarm(){
+    armed = false;
+    GESTURES.forEach(function(t){ document.removeEventListener(t, onGesture, true); });
+  }
+  // 不點擊接續確定播出聲音了：不能再等讀者的第一次觸碰，否則那一下會把正在播的歌重新載入、從頭播
+  function confirmPlaying(){
+    if(!unverified) return;
+    unverified = false; disarm();
+  }
   function onGesture(e){
     if(!armed || ctl.contains(e.target)) return;
-    GESTURES.forEach(function(t){ document.removeEventListener(t, onGesture, true); });
+    disarm();
     if(enabled){   // 正在不點擊接續、還沒確定有聲音：這次互動讓瀏覽器放行，重新載入目前這首
-      unverified = false; armed = false;
+      unverified = false;
       tx++; clearInterval(rampTimer); rampTimer = null; stopEngine(); current = null; updateBtn(); apply();
     }else turnOn();
   }
