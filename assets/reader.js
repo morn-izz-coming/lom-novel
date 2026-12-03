@@ -11,7 +11,7 @@
     get:function(k,d){ try{ var v=localStorage.getItem(N.key+":"+k); return v===null?d:JSON.parse(v);}catch(e){return d;} },
     set:function(k,v){ try{ localStorage.setItem(N.key+":"+k,JSON.stringify(v)); }catch(e){} }
   };
-  var pref = { fs:store.get("fs",null), lh:store.get("lh","2.0"), font:store.get("font","serif"), theme:store.get("theme",""), vert:store.get("vert","0") };
+  var pref = { fs:store.get("fs",null), lh:store.get("lh","2.0"), font:store.get("font","serif"), theme:store.get("theme","sepia"), vert:store.get("vert","0") };
   var page = $("page");
   function applyPref(){
     var base = window.matchMedia("(max-width:560px)").matches ? 18 : 20;
