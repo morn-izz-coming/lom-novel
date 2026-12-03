@@ -112,19 +112,21 @@ repo 根目錄就是網站根目錄，GitHub Pages 直接吃根目錄，不需�
    `--index-bgm 歌名` 讓封面頁（index.html）也放配樂，介面與各章回相同；歌名要在 `bgm.json` 裡，不給就是封面不放音樂。
    `--suffix` 一定要用 `=` 連接；寫成 `--suffix -revised` 會被 argparse 當成另一個選項而報錯。只有內容有變的檔案會被改寫，所以改一回，只會動那一回的 `cNNN.html`；新增一回時還會動 `index.html` 與 `assets/toc.js`。
 
-2. 逐字驗證（需要 playwright：`pip install playwright`、`playwright install chromium`）：
+2. 逐字驗證：**不使用 playwright，也不跑 `novel_page.py verify`**。先起本機伺服器（8000 埠，見下），再用內建瀏覽器打開 `http://localhost:8000/index.html`，把 `novel-to-web-reader` skill 的 `scripts/verify_in_browser.js` 交給 `javascript_tool` 執行，並用 `read_console_messages` 確認沒有頁面錯誤。回傳 `ok: true` 且沒有錯誤才算完成；不通過就修，不要交出去。
+
+3. 本機預覽與驗收（見下）；作者說可以之後才 commit。
+
+4. 推上 GitHub：**Pages 讀的是 `gh-page` 分支，不是 `main`**，只推 `main` 網頁不會更新。作者說可以 push 之後，一次推兩個分支（`gh-page` 只做 fast-forward，永遠跟 `main` 同步）：
 
    ```powershell
-   novel_page.py verify . B1 --suffix=-revised
+   git push origin main main:gh-page
    ```
 
-   必須全部通過才算完成；不通過就修，不要交出去。
-
-3. 本機預覽與驗收（見下）；作者說可以之後才 commit，再 push 到 GitHub，Pages 會自動更新。
+   推完用 `git ls-remote --heads origin` 確認 `main` 與 `gh-page` 指到同一個 commit。
 
 ### 本機預覽與驗收
 
-驗收由你自己做，不要請作者跑任何東西：照 `novel-to-web-reader` skill 的「開網頁驗收」步驟啟動本機預覽並開瀏覽器。配樂需要 http(s) 才能播，不能開 `file://`。你看不到瀏覽器畫面，配樂與版面要靠作者目視確認；作者說可以之後才 commit。
+驗收由你自己做，不要請作者跑任何東西：照 `novel-to-web-reader` skill 流程 A 的步驟 5～7，在 **8000 埠**起本機伺服器（`python -m http.server 8000 --bind 127.0.0.1`，背景執行；已在跑就沿用），驗證通過後用預設瀏覽器開首頁與有改的每一回（PowerShell：`Start-Process "http://localhost:8000/cNNN.html"`），回報「請驗收」並附網址。**伺服器要留著給作者看，不要在回報前停掉**，也不要換別的埠。配樂需要 http(s) 才能播，不能開 `file://`。你看不到瀏覽器畫面，配樂與版面要靠作者目視確認；作者說可以之後才 commit，即使口令寫成「轉換後 commit」也一樣，除非作者明說不用驗收。
 
 - **小播放器：** 按「配樂：開」時會顯示 YouTube 小播放器（200×200，YouTube 規定的最小尺寸）。**只有手機版面（視窗寬度 ≤ 560px）**才會在顯示約 4 秒後淡出，因為手機上它會蓋住「上一回」按鈕；其他裝置一律保持顯示、不隱藏（YouTube 要求嵌入播放器須看得見）。播放出錯或被瀏覽器擋下自動播放時，不分裝置都常駐。秒數與斷點是 `assets/bgm.js` 開頭的 `PLAYER_SHOW_MS`（`0` = 手機上完全不顯示）與 `PHONE_MAX_W`；這些常數在 `novel_page.py` 的 `BGM_JS`，改完要重新 build。
   - **右下角按鈕（三段式）：** 關著時是「🎵 配樂：關」一顆，點一下開始播放；播放中顯示曲名，**再點一下就暫停**，影片區出現並保持顯示、不再淡出（讀者才點得到它，例如跳過 YouTube 廣告），按鈕顯示「🎵 配樂：暫停」；**暫停中再點一下，分成「▶ 播放」「關閉」兩顆**。按「播放」用 `playVideo` 接續，**不會重新載入影片，所以不會再跳一次廣告**，影片區依手機版面的規則 4 秒後淡出；按「關閉」影片區直接消失、回到「配樂：關」。暫停期間捲動到別的配樂位置不會換歌，按「播放」時才切到該位置的歌；暫停中讀者若直接點影片區讓它播了，按鈕會自動回到播放中的樣子。
@@ -139,7 +141,7 @@ git remote add origin https://github.com/<帳號>/<repo名>.git
 git push -u origin main
 ```
 
-再到 repo 的 Settings → Pages，Source 選 **Deploy from a branch**，分支 `main`、資料夾 `/ (root)`。網址會是 `https://<帳號>.github.io/<repo名>/`。免費方案的 Pages 需要 public repo，所以 `B1/` 的原稿也會公開；原稿本來就在 public repo 裡，這不算額外曝光。
+再到 repo 的 Settings → Pages，Source 選 **Deploy from a branch**，分支 `gh-page`、資料夾 `/ (root)`（先用 `git push origin main:gh-page` 建出這個分支）。網址會是 `https://<帳號>.github.io/<repo名>/`。免費方案的 Pages 需要 public repo，所以 `B1/` 的原稿也會公開；原稿本來就在 public repo 裡，這不算額外曝光。
 
 ### 舊的線上 Artifact
 
