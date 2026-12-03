@@ -116,13 +116,22 @@ repo 根目錄就是網站根目錄，GitHub Pages 直接吃根目錄，不需�
 
 3. 本機預覽與驗收（見下）；作者說可以之後才 commit。
 
-4. 推上 GitHub：**Pages 讀的是 `gh-page` 分支，不是 `main`**，只推 `main` 網頁不會更新。作者說可以 push 之後，一次推兩個分支（`gh-page` 只做 fast-forward，永遠跟 `main` 同步）：
+4. 發布到線上：**Pages 讀的是 `gh-page` 分支，不是 `main`**，只推 `main` 網頁不會更新。發布一律照這個順序，三步缺一不可：
 
-   ```powershell
-   git push origin main main:gh-page
-   ```
+   1. **先 commit 在 `main`**（作者驗收通過之後）。
+   2. **讓 local 的 `gh-page` 跟上 `main`**（`gh-page` 只做 fast-forward，不在上面直接 commit，也不用切過去）：
 
-   推完用 `git ls-remote --heads origin` 確認 `main` 與 `gh-page` 指到同一個 commit。
+      ```powershell
+      git fetch . main:gh-page
+      ```
+
+   3. **兩者一起 push**：
+
+      ```powershell
+      git push origin main gh-page
+      ```
+
+   推完用 `git ls-remote --heads origin` 確認 `main` 與 `gh-page` 指到同一個 commit，並確認 local `main` 與 `gh-page` 也一致。
 
 ### 本機預覽與驗收
 
@@ -141,7 +150,7 @@ git remote add origin https://github.com/<帳號>/<repo名>.git
 git push -u origin main
 ```
 
-再到 repo 的 Settings → Pages，Source 選 **Deploy from a branch**，分支 `gh-page`、資料夾 `/ (root)`（先用 `git push origin main:gh-page` 建出這個分支）。網址會是 `https://<帳號>.github.io/<repo名>/`。免費方案的 Pages 需要 public repo，所以 `B1/` 的原稿也會公開；原稿本來就在 public repo 裡，這不算額外曝光。
+再到 repo 的 Settings → Pages，Source 選 **Deploy from a branch**，分支 `gh-page`、資料夾 `/ (root)`（第一次先用 `git branch gh-page main` 建出 local 分支，再 `git push -u origin gh-page`）。網址會是 `https://<帳號>.github.io/<repo名>/`。免費方案的 Pages 需要 public repo，所以 `B1/` 的原稿也會公開；原稿本來就在 public repo 裡，這不算額外曝光。
 
 ### 舊的線上 Artifact
 
