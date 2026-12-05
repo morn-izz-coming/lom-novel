@@ -110,9 +110,9 @@
     if(curSong.kind === "yt"){ if(ytReady) player.setVolume(v); }
     else if(audio) audio.volume = v / 100;
   }
-  function fade(to, done){
+  function fade(to, done, ms){
     clearInterval(rampTimer);
-    var from = vol, n = Math.max(1, Math.round(FADE / STEP)), i = 0;
+    var from = vol, n = Math.max(1, Math.round((ms || FADE) / STEP)), i = 0;
     rampTimer = setInterval(function(){
       i++; setVol(from + (to - from) * i / n);
       if(i >= n){ clearInterval(rampTimer); rampTimer = null; if(done) done(); }
@@ -173,9 +173,10 @@
     GESTURES.forEach(function(t){ document.addEventListener(t, onGesture, true); });
     updateBtn();
   }
-  // 有 end 的歌：定時檢查播放時間，過了 end 就跳回 start。
+  // 有 end 的歌：定時檢查播放時間，到 end 前 LOOP_FADE_MS 開始淡出，淡出完跳回 start 再淡入，蓋掉硬切的斷點。
   // YouTube 的 endSeconds 在 seekTo 之後不保證還有效，所以兩種引擎都用同一個輪詢，跳回點最多晚 LOOP_POLL_MS。
-  var LOOP_POLL_MS = 200, loopTimer = null;
+  var LOOP_POLL_MS = 200, LOOP_FADE_MS = 300, loopTimer = null;
+  var looping = false;   // 正在做跳回的淡出淡入；中途被暫停、換歌打斷時要重設，否則之後不會再循環
   function currentTime(){
     if(curSong.kind === "yt") return ytReady && player.getCurrentTime ? player.getCurrentTime() : 0;
     return audio ? audio.currentTime : 0;
@@ -184,15 +185,27 @@
     if(curSong.kind === "yt") player.seekTo(curSong.start || 0, true);
     else audio.currentTime = curSong.start || 0;
   }
+  function loopBack(){
+    var song = curSong;
+    looping = true;
+    fade(0, function(){
+      looping = false;
+      if(curSong !== song) return;
+      seekToStart();
+      fade(song.volume, null, LOOP_FADE_MS);
+    }, LOOP_FADE_MS);
+  }
   function watchLoopEnd(){
-    clearInterval(loopTimer); loopTimer = null;
+    clearInterval(loopTimer); loopTimer = null; looping = false;
     if(!curSong || !curSong.end) return;
     loopTimer = setInterval(function(){
-      if(curSong && curSong.end && currentTime() >= curSong.end) seekToStart();
+      if(!curSong || !curSong.end || looping || paused) return;
+      if(rampTimer) return;   // 正在換歌或開頭淡入，不要搶走那次淡入淡出
+      if(currentTime() >= curSong.end - LOOP_FADE_MS / 1000) loopBack();
     }, LOOP_POLL_MS);
   }
   function stopEngine(){
-    clearInterval(loopTimer); loopTimer = null;
+    clearInterval(loopTimer); loopTimer = null; looping = false;
     if(!curSong) return;
     if(curSong.kind === "yt"){ if(ytReady) player.pauseVideo(); }
     else if(audio) audio.pause();
@@ -265,7 +278,7 @@
     if(!enabled || paused) return;
     paused = true; choosing = false; unverified = false;
     disarm();
-    tx++; clearInterval(rampTimer); rampTimer = null;   // 取消進行到一半的換歌
+    tx++; clearInterval(rampTimer); rampTimer = null; looping = false;   // 取消進行到一半的換歌或循環跳回
     pauseEngine();
     if(needYT()) showBox(Infinity);
     updateBtn();
