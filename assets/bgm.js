@@ -20,7 +20,8 @@
   function getPref(){ try{ return localStorage.getItem(PREF) === "1"; }catch(e){ return false; } }
   function setPref(v){ try{ localStorage.setItem(PREF, v ? "1" : "0"); }catch(e){} }
 
-  // ---- 歌單：值可以是網址字串，或 {"url":…, "volume":0~100, "start":秒}
+  // ---- 歌單：值可以是網址字串，或 {"url":…, "volume":0~100, "start":秒, "end":秒}
+  // 有 end 就播到 end 秒跳回 start 秒（循環一段）；沒有就播到結尾才跳回 start
   function parseTime(s){
     if(!s) return 0;
     if(/^\d+$/.test(s)) return +s;
@@ -38,11 +39,15 @@
       if(u.pathname === "/watch") id = u.searchParams.get("v");
       else if((m = /^\/(?:embed|shorts|live)\/([^\/?]+)/.exec(u.pathname))) id = m[1];
     }
-    if(id) return { kind:"yt", id:id, volume:vol,
+    var song = null;
+    if(id) song = { kind:"yt", id:id, volume:vol,
       start: o.start != null ? +o.start : parseTime(u.searchParams.get("t") || u.searchParams.get("start")) };
-    if(/\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i.test(u.pathname))
-      return { kind:"audio", url:u.href, volume:vol, start: o.start != null ? +o.start : 0 };
-    return null;
+    else if(/\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i.test(u.pathname))
+      song = { kind:"audio", url:u.href, volume:vol, start: o.start != null ? +o.start : 0 };
+    if(!song) return null;
+    song.end = o.end != null ? +o.end : 0;
+    if(song.end && song.end <= song.start){ console.warn("[bgm] end 必須大於起點，已忽略：" + o.url); song.end = 0; }
+    return song;
   }
 
   // ---- 介面：開關按鈕＋小播放器（YouTube 規定嵌入播放器至少 200×113，所以不隱藏）
@@ -168,7 +173,26 @@
     GESTURES.forEach(function(t){ document.addEventListener(t, onGesture, true); });
     updateBtn();
   }
+  // 有 end 的歌：定時檢查播放時間，過了 end 就跳回 start。
+  // YouTube 的 endSeconds 在 seekTo 之後不保證還有效，所以兩種引擎都用同一個輪詢，跳回點最多晚 LOOP_POLL_MS。
+  var LOOP_POLL_MS = 200, loopTimer = null;
+  function currentTime(){
+    if(curSong.kind === "yt") return ytReady && player.getCurrentTime ? player.getCurrentTime() : 0;
+    return audio ? audio.currentTime : 0;
+  }
+  function seekToStart(){
+    if(curSong.kind === "yt") player.seekTo(curSong.start || 0, true);
+    else audio.currentTime = curSong.start || 0;
+  }
+  function watchLoopEnd(){
+    clearInterval(loopTimer); loopTimer = null;
+    if(!curSong || !curSong.end) return;
+    loopTimer = setInterval(function(){
+      if(curSong && curSong.end && currentTime() >= curSong.end) seekToStart();
+    }, LOOP_POLL_MS);
+  }
   function stopEngine(){
+    clearInterval(loopTimer); loopTimer = null;
     if(!curSong) return;
     if(curSong.kind === "yt"){ if(ytReady) player.pauseVideo(); }
     else if(audio) audio.pause();
@@ -190,6 +214,7 @@
       if(p && p.then) p.then(confirmPlaying);
       if(p && p.catch) p.catch(function(e){ console.warn("[bgm] 音檔播放被瀏覽器擋下", e); if(unverified) fallback(); });
     }
+    watchLoopEnd();
     fade(song.volume);
   }
 
